@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FHN GRAPHIX | Admin</title>
+<style>
+:root{--bg:#070707;--panel:#111114;--text:#f5f5f5;--muted:#9c9ca5;--purple:#8b4dff;--line:rgba(255,255,255,.1)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}.wrap{width:min(1050px,92%);margin:auto;padding:50px 0}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:30px}.logo{font-weight:900;letter-spacing:3px}.logo span{color:#bd91ff}.btn{padding:12px 18px;border:1px solid var(--line);border-radius:7px;background:transparent;color:#fff;font-weight:700;cursor:pointer}.primary{background:var(--purple);border-color:var(--purple)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:25px;margin-bottom:18px}h1{font-size:42px;margin:0 0 8px}h2{font-size:20px}.muted{color:var(--muted)}label{display:block;font-size:12px;color:#bbb;margin:15px 0 7px}input,textarea,select{width:100%;background:#09090a;border:1px solid var(--line);border-radius:7px;padding:12px;color:#fff;font:inherit}textarea{min-height:100px;resize:vertical}.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}.works{display:grid;gap:10px}.item{display:flex;gap:15px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:9px}.thumb{width:100px;height:65px;object-fit:cover;background:#080808;border-radius:5px}.iteminfo{flex:1}.danger{border-color:#71333a;color:#ff9da6}.status{margin-top:12px;color:#bd91ff;font-size:13px}@media(max-width:700px){.grid{grid-template-columns:1fr}.top{align-items:flex-start;gap:15px;flex-direction:column}}
+</style>
+</head>
+<body><main class="wrap">
+<div class="top"><div><div class="logo">FHN<span>.</span></div><h1>Admin Panel</h1><div class="muted">Manage recent work shown on your portfolio.</div></div><a class="btn" href="/">View Portfolio</a></div>
+
+<section class="panel" id="login">
+<h2>Admin access</h2><p class="muted">Demo protection for this starter panel. Change ADMIN_PASSWORD in <code>server.js</code> before publishing.</p>
+<label>Password</label><input id="password" type="password" placeholder="Admin password"><br><br><button class="btn primary" onclick="login()">Unlock</button><div id="loginStatus" class="status"></div>
+</section>
+
+<section class="panel" id="dashboard" style="display:none">
+<h2>Add recent work</h2>
+<form id="uploadForm">
+<div class="grid">
+<div><label>Project title</label><input name="title" required placeholder="Cinematic Travel Edit"></div>
+<div><label>Category</label><select name="category"><option>REEL</option><option>VIDEO EDITING</option><option>SHORT-FORM</option><option>BRAND CONTENT</option><option>MOTION GRAPHICS</option></select></div>
+</div>
+<label>Description</label><textarea name="description" placeholder="Short description of the project"></textarea>
+<label>Video or image</label><input name="media" type="file" accept="video/*,image/*" required>
+<br><br><button class="btn primary" type="submit">Upload & Publish</button>
+<div id="status" class="status"></div>
+</form>
+</section>
+
+<section class="panel" id="passwordPanel" style="display:none">
+<h2>Change admin password</h2>
+<p class="muted">Change the password without editing server.js. Your new password is stored on the server.</p>
+<label>Current password</label><input id="currentPassword" type="password" autocomplete="current-password">
+<label>New password</label><input id="newPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters">
+<label>Confirm new password</label><input id="confirmPassword" type="password" autocomplete="new-password">
+<br><br><button class="btn" onclick="changePassword()">Change Password</button>
+<div id="passwordStatus" class="status"></div>
+</section>
+
+<section class="panel" id="list" style="display:none"><h2>Published work</h2><div id="works" class="works"></div></section>
+</main>
+<script>
+let token='';
+async function login(){
+ const p=document.getElementById('password').value;
+ const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p})});
+ const d=await r.json(); if(!r.ok){document.getElementById('loginStatus').textContent=d.error;return}
+ token=d.token; document.getElementById('login').style.display='none';document.getElementById('dashboard').style.display='block';document.getElementById('list').style.display='block';document.getElementById('passwordPanel').style.display='block';load();
+}
+document.getElementById('uploadForm').addEventListener('submit',async e=>{
+ e.preventDefault();const fd=new FormData(e.target);const s=document.getElementById('status');s.textContent='Uploading…';
+ const r=await fetch('/api/works',{method:'POST',headers:{Authorization:'Bearer '+token},body:fd});const d=await r.json();
+ s.textContent=r.ok?'Published successfully.':(d.error||'Upload failed.');if(r.ok){e.target.reset();load();}
+});
+async function changePassword(){
+ const currentPassword=document.getElementById('currentPassword').value;
+ const newPassword=document.getElementById('newPassword').value;
+ const confirmPassword=document.getElementById('confirmPassword').value;
+ const status=document.getElementById('passwordStatus');
+ if(newPassword!==confirmPassword){status.textContent='New passwords do not match.';return;}
+ const r=await fetch('/api/change-password',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({currentPassword,newPassword})});
+ const d=await r.json();status.textContent=r.ok?'Password changed successfully.':(d.error||'Could not change password.');
+ if(r.ok){document.getElementById('currentPassword').value='';document.getElementById('newPassword').value='';document.getElementById('confirmPassword').value='';}
+}
+async function load(){
+ const r=await fetch('/api/works');const works=await r.json();const box=document.getElementById('works');
+ box.innerHTML=works.length?works.map(w=>`<div class="item"><${w.type==='video'?'video class="thumb" muted':'img class="thumb"'} src="${w.url}"></${w.type==='video'?'video':'img'}><div class="iteminfo"><b>${esc(w.title)}</b><div class="muted">${esc(w.category)} · ${new Date(w.createdAt).toLocaleDateString()}</div></div><button class="btn danger" onclick="del('${w.id}')">Delete</button></div>`).join(''):'<p class="muted">No work uploaded yet.</p>';
+}
+async function del(id){if(!confirm('Delete this project?'))return;await fetch('/api/works/'+id,{method:'DELETE',headers:{Authorization:'Bearer '+token}});load();}
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));}
+</script></body></html>
